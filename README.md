@@ -27,6 +27,7 @@ All three modules share the data contracts in `schema.py`. **Do not change
 | `frontend/`  | —     | Web UI (Next.js + MUI): orders, PO list import, follow-up drafts, chat | Demo on sample data; see `frontend/README.md` |
 | `rag/`       | P2    | Vector index over stored emails and the playbook; `search_emails`, `search_playbook` | M3; see `rag/README.md` |
 | `agent/`     | P2    | The expediter clone: buyer playbook, follow-up drafts, chat with tools | M3; see `agent/README.md` |
+| `infra/`     | —     | Qwen3-8B and bge-m3 on an AWS GPU (g5.xlarge, vLLM), reached through an SSH tunnel | M4; see `infra/README.md` |
 
 `run_pipeline.py` runs the whole Python pipeline with one command.
 
@@ -104,12 +105,20 @@ connected mailboxes when syncing; source emails show the receiving mailbox.
 This is a local, single-team workspace: connected mailboxes share its order database.
 The sign-in page is a demo profile, not server authentication or tenant isolation.
 OAuth uses a desktop loopback callback, so authorize from the same computer running the
-backend. Chat and playbook use the backend. The Gmail draft-saving service is implemented,
-but the Follow-ups approval UI still needs C's persistence/API integration; see
-[the M3 A handoff](docs/m3-a-handoff.md). Sync is manual, not scheduled.
+backend. Chat and playbook use the backend, and so do follow-up drafts: approving a draft on the
+Follow-ups page saves it as a Gmail draft in the mailbox that received the supplier's email
+(see [the M3 A handoff](docs/m3-a-handoff.md)). Nothing is sent automatically.
+Sync is manual, not scheduled.
 
 For teammate setup, validation details, and online-deployment prerequisites, see
 [the Gmail web sync handoff](docs/GMAIL_WEB_HANDOFF.md).
+
+### 3. Optional: our own models on the AWS GPU
+
+By default the backend calls an OpenAI-compatible API. To run extraction, drafts, chat and
+RAG embeddings on our own GPU instead (Qwen3-8B and bge-m3 on vLLM), start the instance, open
+the tunnel and point `.env` at it, as described in [`infra/README.md`](infra/README.md).
+Measured on the 20 test emails: 90.9% field accuracy on the GPU, 97.7% with gpt-4o-mini.
 
 ### Created locally, never committed
 
