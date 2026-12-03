@@ -47,6 +47,18 @@ export type EvalRun = {
     avg_seconds: number;
     field_accuracy: Record<string, number>;
 };
+export type EvaluationSummary = {
+    comparison_source: string;
+    pricing: { gpu_hour: number; input_million: number; output_million: number; cached_million: number; api_source: string };
+    comparison: {
+        label: string; provider: 'gpu' | 'api'; model: string; emails: number;
+        accuracy: number; seconds_per_email: number; per_minute: number;
+        usd_per_thousand: number | null; cost_basis: string;
+        tokens?: { input: number; output: number; cached: number; basis: string } | null;
+    }[];
+    exceptions: { model: string; emails: number; orders: number; detected: number; expected: number; false_alarms: number; recall: number | null; precision: number | null };
+    buyer_ratings: { count: number; mean: number | null };
+};
 export type RuleDraft = { title: string; text: string; kinds: string[] };
 export type RulePreview = { rules: RuleDraft[]; method: string; note: string };
 export type ChatMessage = { role: 'user' | 'assistant'; content: string };
@@ -140,5 +152,6 @@ export const api = {
     rejectDraft: (id: string) =>
         call<FollowUpDraft>(`/api/drafts/${encodeURIComponent(id)}/reject`, { method: 'POST' }),
     evalRuns: () => call<EvalRun[]>('/api/eval-runs'),
+    evaluationSummary: () => call<EvaluationSummary>('/api/evaluation-summary'),
     reset: () => call<{ ok: boolean }>('/api/reset', { method: 'POST' }),
 };
