@@ -787,6 +787,13 @@ def eval_runs():
     return [{k: r.get(k) for k in keep} for r in load_runs()]
 
 
+@app.get("/api/evaluation-summary")
+def evaluation_summary():
+    from infra.bench import evaluation_summary as load_summary
+
+    return load_summary()
+
+
 @app.post("/api/reset")
 def reset():
     if not SYNC_LOCK.acquire(blocking=False):

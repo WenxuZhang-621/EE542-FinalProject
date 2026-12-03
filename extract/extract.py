@@ -109,7 +109,7 @@ def _user_message(msg: EmailMessage) -> str:
     return "\n".join(parts)
 
 
-def _call_llm(msg: EmailMessage) -> dict:
+def _call_llm(msg: EmailMessage, on_usage=None) -> dict:
     # LLM_JSON_MODE=object for providers without json_schema support (e.g. some Qwen APIs).
     if os.getenv("LLM_JSON_MODE", "schema") == "object":
         fmt = {"type": "json_object"}
@@ -127,14 +127,17 @@ def _call_llm(msg: EmailMessage) -> dict:
                   {"role": "user", "content": _user_message(msg)}],
         **options,
     )
+    if on_usage is not None:
+        on_usage(resp.usage)
     return json.loads(resp.choices[0].message.content)
 
 
-def extract_one(msg: EmailMessage) -> list[POExtraction]:
+def extract_one(msg: EmailMessage, *, on_usage=None) -> list[POExtraction]:
     """Retry malformed answers once, then leave the message available for a retry."""
     for attempt in (1, 2):
         try:
-            orders = _call_llm(msg)["orders"]
+            response = _call_llm(msg) if on_usage is None else _call_llm(msg, on_usage)
+            orders = response["orders"]
             if not isinstance(orders, list):
                 raise ValueError("orders must be a JSON array")
             return [POExtraction.from_dict({**o, "source_email_id": msg.email_id}) for o in orders]

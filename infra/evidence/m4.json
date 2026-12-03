@@ -1,0 +1,279 @@
+{
+  "source": "Published extraction results on the same 20 hand-written fixtures; M2 and M4 runs as originally scored.",
+  "source_commit": "d0de4744141d4832c8ff7b8e093267e584b95205",
+  "source_path": "infra/README.md#results",
+  "pricing": {
+    "gpu_hour": 1.0,
+    "input_million": 0.15,
+    "output_million": 0.6,
+    "cached_million": 0.075,
+    "api_source": "https://developers.openai.com/api/docs/models/gpt-4o-mini",
+    "gpu_source": "infra/README.md#results"
+  },
+  "runs": [
+    {
+      "label": "M4-gpu",
+      "provider": "gpu",
+      "model": "Qwen3-8B BF16",
+      "emails": 20,
+      "accuracy": 0.909,
+      "seconds_per_email": 4.9,
+      "dataset_sha256": "1c5b7b4b08727edf9074feb845c580929aa53ff8551e1e48e076fc9d83ae2453"
+    },
+    {
+      "label": "M2-api",
+      "provider": "api",
+      "model": "gpt-4o-mini",
+      "emails": 20,
+      "accuracy": 0.977,
+      "seconds_per_email": 2.4,
+      "dataset_sha256": "1c5b7b4b08727edf9074feb845c580929aa53ff8551e1e48e076fc9d83ae2453",
+      "tokens": {
+        "input": 18633,
+        "output": 1924,
+        "cached": 0,
+        "basis": "Fixture token projection"
+      }
+    }
+  ],
+  "exception_run": {
+    "date": "2026-12-02",
+    "source_commit": "9e815de",
+    "model": "Llama 3.1 8B Instruct (local Q4)",
+    "seed": 42,
+    "orders": 40,
+    "emails": 100,
+    "expected": [
+      [
+        "PO-4001",
+        "delayed"
+      ],
+      [
+        "PO-4002",
+        "delayed"
+      ],
+      [
+        "PO-4003",
+        "delayed"
+      ],
+      [
+        "PO-4004",
+        "delayed"
+      ],
+      [
+        "PO-4005",
+        "delayed"
+      ],
+      [
+        "PO-4006",
+        "delayed"
+      ],
+      [
+        "PO-4007",
+        "delayed"
+      ],
+      [
+        "PO-4008",
+        "partial"
+      ],
+      [
+        "PO-4009",
+        "partial"
+      ],
+      [
+        "PO-4010",
+        "partial"
+      ],
+      [
+        "PO-4011",
+        "partial"
+      ],
+      [
+        "PO-4012",
+        "partial"
+      ],
+      [
+        "PO-4013",
+        "partial"
+      ],
+      [
+        "PO-4014",
+        "out_of_stock"
+      ],
+      [
+        "PO-4015",
+        "out_of_stock"
+      ],
+      [
+        "PO-4016",
+        "out_of_stock"
+      ],
+      [
+        "PO-4017",
+        "out_of_stock"
+      ],
+      [
+        "PO-4018",
+        "out_of_stock"
+      ],
+      [
+        "PO-4019",
+        "price_change"
+      ],
+      [
+        "PO-4020",
+        "price_change"
+      ],
+      [
+        "PO-4021",
+        "price_change"
+      ],
+      [
+        "PO-4022",
+        "price_change"
+      ],
+      [
+        "PO-4023",
+        "price_change"
+      ],
+      [
+        "PO-4024",
+        "price_change"
+      ],
+      [
+        "PO-4035",
+        "no_reply"
+      ],
+      [
+        "PO-4036",
+        "no_reply"
+      ],
+      [
+        "PO-4037",
+        "no_reply"
+      ],
+      [
+        "PO-4038",
+        "no_reply"
+      ],
+      [
+        "PO-4039",
+        "no_reply"
+      ],
+      [
+        "PO-4040",
+        "no_reply"
+      ]
+    ],
+    "detected": [
+      [
+        "PO-4001",
+        "delayed"
+      ],
+      [
+        "PO-4002",
+        "delayed"
+      ],
+      [
+        "PO-4003",
+        "delayed"
+      ],
+      [
+        "PO-4004",
+        "delayed"
+      ],
+      [
+        "PO-4005",
+        "delayed"
+      ],
+      [
+        "PO-4006",
+        "delayed"
+      ],
+      [
+        "PO-4007",
+        "delayed"
+      ],
+      [
+        "PO-4008",
+        "partial"
+      ],
+      [
+        "PO-4009",
+        "partial"
+      ],
+      [
+        "PO-4010",
+        "partial"
+      ],
+      [
+        "PO-4011",
+        "partial"
+      ],
+      [
+        "PO-4012",
+        "partial"
+      ],
+      [
+        "PO-4013",
+        "partial"
+      ],
+      [
+        "PO-4014",
+        "out_of_stock"
+      ],
+      [
+        "PO-4015",
+        "out_of_stock"
+      ],
+      [
+        "PO-4016",
+        "out_of_stock"
+      ],
+      [
+        "PO-4017",
+        "out_of_stock"
+      ],
+      [
+        "PO-4018",
+        "out_of_stock"
+      ],
+      [
+        "PO-4019",
+        "price_change"
+      ],
+      [
+        "PO-4021",
+        "price_change"
+      ],
+      [
+        "PO-4023",
+        "price_change"
+      ],
+      [
+        "PO-4035",
+        "no_reply"
+      ],
+      [
+        "PO-4036",
+        "no_reply"
+      ],
+      [
+        "PO-4037",
+        "no_reply"
+      ],
+      [
+        "PO-4038",
+        "no_reply"
+      ],
+      [
+        "PO-4039",
+        "no_reply"
+      ],
+      [
+        "PO-4040",
+        "no_reply"
+      ]
+    ]
+  }
+}

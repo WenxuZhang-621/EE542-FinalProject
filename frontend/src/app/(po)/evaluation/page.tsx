@@ -14,9 +14,10 @@ import {
     Typography,
 } from '@mui/material';
 import { SectionCard } from '@/modules/po/components/bits';
+import { BenchmarkReport } from '@/modules/po/components/BenchmarkReport';
 import { api, type EvalRun } from '@/modules/po/api';
 
-type Row = { m: string; model: string; where: string; emails: number; acc: number; recall: number | null; rating: number | null; sec: number; time?: string };
+type Row = { m: string; model: string; where: string; emails: number; acc: number; sec: number; time?: string };
 
 /** Where the model was served, from the endpoint extract/eval.py recorded with the run. */
 function runsOn(r: EvalRun): string {
@@ -45,8 +46,6 @@ function toRow(r: EvalRun): Row {
         where: runsOn(r),
         emails: r.n_emails,
         acc: r.overall,
-        recall: null,
-        rating: null,
         sec: Math.round(r.avg_seconds * 10) / 10,
         time: r.time,
     };
@@ -75,72 +74,21 @@ export default function EvaluationPage() {
     }, []);
 
     const rows = runs ?? [];
-    const last = rows[rows.length - 1];
-    const first = rows[0];
-    const tiles = last
-        ? [
-              { label: 'Fields extracted correctly', value: `${Math.round(last.acc * 100)}%`, hint: rows.length > 1 ? `${Math.round(first.acc * 100)}% at ${first.m}` : `${last.emails} test emails` },
-              { label: 'Problems caught (recall)', value: '—', hint: 'Not measured yet' },
-              { label: 'Draft rating by buyers', value: '—', hint: 'Not measured yet' },
-              { label: 'Seconds per email', value: `${last.sec}`, hint: last.where },
-          ]
-        : [];
-
-    if (!last) {
-        return (
-            <Container maxWidth="lg">
-                <Typography variant="overline" color="text.secondary" fontWeight={700}>
-                    Evaluation
-                </Typography>
-                <Typography variant="h4">How well it works</Typography>
-                <SectionCard title={error ? 'Evaluation runs could not be loaded' : runs ? 'No evaluation run yet' : 'Loading…'}>
-                    <Typography color="text.secondary">
-                        {error
-                            ? `The backend did not answer (${error}). Start it and reload this page.`
-                            : runs
-                              ? 'This page only shows measured results. Run `python extract/eval.py --label M3` on the backend; each run adds a row here.'
-                              : 'Reading stored runs…'}
-                    </Typography>
-                </SectionCard>
-            </Container>
-        );
-    }
-
     return (
-        <Container maxWidth="lg">
-            <Typography variant="overline" color="text.secondary" fontWeight={700}>
-                Evaluation
-            </Typography>
-            <Typography variant="h4">How well it works</Typography>
-            <Typography color="text.secondary" sx={{ mt: 0.5, mb: 2 }}>
-                Each run adds a row, so the improvement from week to week is visible.
-            </Typography>
-            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2 }}>
-                Measured results from data/eval_runs.jsonl · every run is scored on the same fields with the current gold answers.
-            </Typography>
-
-            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' }, gap: 2, mb: 3 }}>
-                {tiles.map((t) => (
-                    <Box key={t.label} sx={{ p: 2, border: '1px solid', borderColor: 'divider', borderRadius: 3, bgcolor: 'background.paper' }}>
-                        <Typography variant="body2" color="text.secondary" fontWeight={600}>
-                            {t.label}
-                        </Typography>
-                        <Typography variant="h4" sx={{ my: 1 }}>
-                            {t.value}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                            {t.hint}
-                        </Typography>
-                    </Box>
-                ))}
-            </Box>
-
-            <SectionCard title="Every run">
+        <Container maxWidth="lg" sx={{ pb: 5 }}>
+            <Typography variant="h4" sx={{ mb: 2 }}>Evaluation</Typography>
+            <BenchmarkReport />
+            <SectionCard title="Extraction run history">
+                <Typography color="text.secondary" sx={{ mb: 1 }}>
+                    {error ? 'Run history could not be loaded.' : runs === null ? 'Loading run history…' : rows.length === 0
+                        ? 'No additional extraction runs recorded on this installation.'
+                        : 'Locally stored predictions, re-scored against the current gold answers.'}
+                </Typography>
                 <Box sx={{ overflowX: 'auto' }}>
                     <Table size="small">
                         <TableHead>
                             <TableRow>
-                                {['Run', 'Model', 'Runs on', 'Test emails', 'Fields correct', 'Problems caught', 'Draft rating', 'Sec / email'].map((h) => (
+                                {['Run', 'Model', 'Runs on', 'Test emails', 'Fields correct', 'Sec / email'].map((h) => (
                                     <TableCell key={h} sx={{ fontWeight: 700, color: 'text.secondary', whiteSpace: 'nowrap' }}>
                                         {h}
                                     </TableCell>
@@ -164,10 +112,6 @@ export default function EvaluationPage() {
                                     <TableCell sx={{ minWidth: 140 }}>
                                         <Bar v={r.acc} />
                                     </TableCell>
-                                    <TableCell sx={{ minWidth: 140 }}>
-                                        <Bar v={r.recall} />
-                                    </TableCell>
-                                    <TableCell>{r.rating ?? '—'}</TableCell>
                                     <TableCell>{r.sec}</TableCell>
                                 </TableRow>
                             ))}

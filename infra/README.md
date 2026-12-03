@@ -49,6 +49,16 @@ so its older numbers can differ by a point or two):
 
 Cost: about $1.0 per hour while the instance runs; about $8 per month for the 100 GB disk while it is stopped.
 
+## M4 benchmark and Evaluation page
+
+Open **Evaluation** or run `python infra/bench.py report`. A clean checkout includes the measured GPU and API timings above and the separate M4 alert run (40 orders, 100 synthetic emails, seed 42, local Llama 3.1). The alert record stores the expected and detected order/type pairs. It is independent of Qwen's field-extraction score on the 20 hand-written emails. The local extraction history continues to read `data/eval_runs.jsonl`.
+
+Serial throughput is 60 divided by seconds per email. Compute cost per thousand is 1,000 times seconds per email times the hourly rate divided by 3,600. This estimate excludes idle time, startup, storage and other services. The API estimate uses standard gpt-4o-mini USD rates per million tokens (0.15 input, 0.075 cached input, 0.60 output). Historical API usage receipts were unavailable. The archived estimate uses o200k_base counts from the actual prompts, structured schema and reference JSON outputs, excludes protocol overhead and assumes uncached inputs. [Model pricing](https://developers.openai.com/api/docs/models/gpt-4o-mini)
+
+- To reproduce the offline token projection, install `tiktoken` and run `python infra/bench.py project-tokens`. The committed fixture digest detects changes to the input set.
+- To measure both providers again, start the GPU and SSH tunnel, then run `python infra/bench.py run --gpu-env /private/gpu.env --api-env /private/api.env`. Each file supplies its own `LLM_MODEL`, `LLM_API_KEY`, and optional `LLM_JSON_MODE` and `LLM_DISABLE_THINKING`. Set the GPU `LLM_BASE_URL` explicitly. The API comparison uses gpt-4o-mini. This command calls both services and incurs their charges. A complete pair replaces `data/provider_benchmark.json` atomically; failed pairs leave the previous report intact. The report uses receipt counts where available.
+- Authentic 1–5 buyer scores can be loaded as a JSON array in `data/draft_ratings.json` (one integer per completed rating). Without feedback, the page shows a pending state. The weekly time calculator uses a four-minute manual baseline, user-adjustable volume and human review time. Its outputs are scenarios rather than observed savings.
+
 ## Set up once
 
 1. **Quota**: AWS console → Service Quotas → EC2 → *Running On-Demand G and VT instances* → request 8.
