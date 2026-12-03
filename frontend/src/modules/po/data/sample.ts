@@ -83,7 +83,14 @@ export type FollowUpDraft = {
     canSaveToGmail?: boolean;
 };
 
+/** "Today" in the bundled sample story; the sample orders and drafts are dated around it. */
 export const TODAY = '2026-11-14';
+
+/** The browser's local date as YYYY-MM-DD. Live orders from the backend are counted from it. */
+export function localToday(): string {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 export const COMPANY = 'Harborline Imports';
 export const BUYER = 'Alice Chen';
 
@@ -444,7 +451,8 @@ export function daysBetween(a: string, b: string) {
     return Math.round((new Date(b).getTime() - new Date(a).getTime()) / 86_400_000);
 }
 
-export function summary(o: PurchaseOrder): string {
+/** One-line status for the orders list. Pass `localToday()` for live orders; sample orders use TODAY. */
+export function summary(o: PurchaseOrder, today: string = TODAY): string {
     switch (o.status) {
         case 'unmatched':
             return 'Import this PO to check it against the ordered terms';
@@ -453,7 +461,7 @@ export function summary(o: PurchaseOrder): string {
             if (!o.requestedDate) return `Delayed, new ship date ${fmtDate(o.currentDate)}`;
             return `Ship date ${fmtDate(o.requestedDate)} → ${fmtDate(o.currentDate)} (+${daysBetween(o.requestedDate, o.currentDate)} days)`;
         case 'no_reply':
-            return `Sent ${fmtDate(o.sentDate)}, no reply for ${daysBetween(o.sentDate, TODAY)} days`;
+            return `Sent ${fmtDate(o.sentDate)}, no reply for ${daysBetween(o.sentDate, today)} days`;
         case 'partial':
             return `Only ${o.qtyConfirmed} of ${o.qty} confirmed for ${fmtDate(o.currentDate)}`;
         case 'out_of_stock':

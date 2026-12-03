@@ -114,11 +114,11 @@ export function businessDaysBetween(from: string, to: string): number {
 }
 
 /** Same rule the backend will use: no answer 2+ business days after the PO was sent. */
-export function statusForNewPo(sentDate: string): PoStatus {
-    return businessDaysBetween(sentDate, TODAY) >= 2 ? 'no_reply' : 'awaiting';
+export function statusForNewPo(sentDate: string, today: string = TODAY): PoStatus {
+    return businessDaysBetween(sentDate, today) >= 2 ? 'no_reply' : 'awaiting';
 }
 
-export function analyse(text: string, existing: PurchaseOrder[]) {
+export function analyse(text: string, existing: PurchaseOrder[], today: string = TODAY) {
     const table = parseCsv(text);
     if (table.length === 0) return { rows: [] as ImportRow[], missing: [...REQUIRED_COLUMNS] as string[] };
     const header = table[0].map((h) => {
@@ -164,7 +164,7 @@ export function analyse(text: string, existing: PurchaseOrder[]) {
         if (previous) return { ...row, kind: previous.status === 'unmatched' ? 'completed' : 'tracked' };
         return {
             ...row,
-            statusAfter: statusForNewPo(row.sentDate),
+            statusAfter: statusForNewPo(row.sentDate, today),
             newSupplier: !SUPPLIERS.some((s) => s.email === supplierEmail),
         };
     });

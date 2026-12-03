@@ -21,7 +21,13 @@ type Row = { m: string; model: string; where: string; emails: number; acc: numbe
 /** Where the model was served, from the endpoint extract/eval.py recorded with the run. */
 function runsOn(r: EvalRun): string {
     const url = r.base_url ?? '';
-    if (!url) return /ollama/i.test(r.label) ? 'Local (Ollama)' : 'OpenAI API';
+    if (url === 'openai') return 'OpenAI API';
+    if (!url) {
+        // Runs recorded before M3 have no endpoint: tell them apart by label and model name.
+        if (/ollama/i.test(r.label)) return 'Local (Ollama)';
+        if (/local/i.test(r.label) || /gguf|q\d_k/i.test(r.model)) return 'Laptop (local model)';
+        return /^(gpt-|o\d)/i.test(r.model) ? 'OpenAI API' : 'Not recorded';
+    }
     if (/:11434/.test(url)) return 'Local (Ollama)';
     if (/localhost:8001|127\.0\.0\.1:8001/.test(url)) return 'AWS GPU + vLLM';
     if (/localhost|127\.0\.0\.1/.test(url)) return 'Local model server';
@@ -74,8 +80,8 @@ export default function EvaluationPage() {
     const tiles = last
         ? [
               { label: 'Fields extracted correctly', value: `${Math.round(last.acc * 100)}%`, hint: rows.length > 1 ? `${Math.round(first.acc * 100)}% at ${first.m}` : `${last.emails} test emails` },
-              { label: 'Problems caught (recall)', value: '—', hint: 'Measured at M4 on generated scenarios' },
-              { label: 'Draft rating by buyers', value: '—', hint: 'Rated by interviewed buyers (M4)' },
+              { label: 'Problems caught (recall)', value: '—', hint: 'Not measured yet' },
+              { label: 'Draft rating by buyers', value: '—', hint: 'Not measured yet' },
               { label: 'Seconds per email', value: `${last.sec}`, hint: last.where },
           ]
         : [];

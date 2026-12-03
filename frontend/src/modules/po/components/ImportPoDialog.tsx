@@ -21,14 +21,16 @@ import {
     alpha,
 } from '@mui/material';
 import UploadFileOutlinedIcon from '@mui/icons-material/UploadFileOutlined';
-import { STATUS_META, TODAY, fmtDate } from '../data/sample';
+import { STATUS_META, TODAY, fmtDate, localToday } from '../data/sample';
 import { REQUIRED_COLUMNS, analyse, businessDaysBetween, type ImportRow } from '../import';
 import { usePoDemo } from '../store';
 
 type Props = { open: boolean; onClose: () => void; onImported: (pos: string[]) => void };
 
 export function ImportPoDialog({ open, onClose, onImported }: Props) {
-    const { orders, importOrders } = usePoDemo();
+    const { orders, importOrders, live } = usePoDemo();
+    // The backend flags "no reply" against the real date; the in-browser sample story uses TODAY.
+    const today = live ? localToday() : TODAY;
     const [fileName, setFileName] = React.useState<string>();
     const [fileText, setFileText] = React.useState<string>('');
     const [busy, setBusy] = React.useState(false);
@@ -51,7 +53,7 @@ export function ImportPoDialog({ open, onClose, onImported }: Props) {
     };
 
     const load = (name: string, text: string) => {
-        const res = analyse(text, orders);
+        const res = analyse(text, orders, today);
         setFileName(name);
         setFileText(text);
         setRows(res.rows);
@@ -228,7 +230,7 @@ export function ImportPoDialog({ open, onClose, onImported }: Props) {
                                                         </Typography>
                                                         <Typography variant="caption" color="text.secondary">
                                                             {(() => {
-                                                                const n = businessDaysBetween(r.sentDate, TODAY);
+                                                                const n = businessDaysBetween(r.sentDate, today);
                                                                 return `${n} business ${n === 1 ? 'day' : 'days'} since sent`;
                                                             })()}
                                                         </Typography>

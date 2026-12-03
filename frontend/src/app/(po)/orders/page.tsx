@@ -29,7 +29,7 @@ import MarkEmailUnreadOutlinedIcon from '@mui/icons-material/MarkEmailUnreadOutl
 import EditNoteOutlinedIcon from '@mui/icons-material/EditNoteOutlined';
 import { StatCard } from '@/modules/po/components/StatCard';
 import { SampleBanner, SectionCard, StatusChip } from '@/modules/po/components/bits';
-import { NEEDS_ATTENTION, fmtDate, summary, supplierOf } from '@/modules/po/data/sample';
+import { NEEDS_ATTENTION, TODAY, fmtDate, localToday, summary, supplierOf } from '@/modules/po/data/sample';
 import { usePoAuth } from '@/modules/po/auth';
 import { type SyncResult, usePoDemo } from '@/modules/po/store';
 
@@ -161,7 +161,7 @@ export default function OrdersPage() {
                                         {fresh && <Chip size="small" color="error" label="New" sx={{ ml: 1, height: 20 }} />}
                                     </Typography>
                                     <Typography variant="body2" color="text.secondary">
-                                        {summary(o)}
+                                        {summary(o, live ? localToday() : TODAY)}
                                         {o.reason ? ` — ${o.reason}` : ''}
                                     </Typography>
                                 </Box>
