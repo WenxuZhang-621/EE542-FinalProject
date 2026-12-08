@@ -2,6 +2,7 @@
 
 Flow: preview -> the buyer reviews and edits -> save. Nothing is stored until save.
 
+    file_text(name, data)          the text of a .pdf or .docx policy, shown to the buyer first
     preview_rules(text)            split pasted text or a .md/.txt file into rules (not saved)
     save_rules(conn, rules, ...)   store reviewed rules as U1, U2, ... in `playbook_rules`
     update_rule / delete_rule      enable, disable, edit or remove an uploaded rule
@@ -16,11 +17,14 @@ system's own rules (drafts are only saved for review, answers must cite sources)
 
 from __future__ import annotations
 
+import io
 import json
 import re
 import sqlite3
+import zipfile
 from collections.abc import Callable
 from datetime import datetime, timezone
+from xml.etree import ElementTree
 
 from agent.playbook import ALL, KINDS, PlaybookError, PlaybookRule, parse_playbook
 
@@ -28,6 +32,9 @@ MAX_TEXT_CHARS = 50_000
 MAX_RULES = 50
 MAX_TITLE_CHARS = 120
 MAX_RULE_CHARS = 1000
+MAX_FILE_BYTES = 5_000_000
+MAX_PDF_PAGES = 50
+MAX_DOCX_XML_BYTES = 20_000_000
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS playbook_rules (
@@ -77,6 +84,77 @@ a buyer who follows up on purchase orders with suppliers.
 
 class UploadError(ValueError):
     """The uploaded text or the reviewed rules cannot be used."""
+
+
+# -------------------------------------------------------------- policy files
+
+
+_W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+
+
+def _pdf_text(data: bytes) -> str:
+    import pdfplumber
+
+    try:
+        with pdfplumber.open(io.BytesIO(data)) as pdf:
+            if len(pdf.pages) > MAX_PDF_PAGES:
+                raise UploadError(f"The PDF has {len(pdf.pages)} pages; upload at most {MAX_PDF_PAGES} "
+                                  "pages, for example only the purchasing section.")
+            pages = [(page.extract_text() or "").strip() for page in pdf.pages]
+    except UploadError:
+        raise
+    except Exception as exc:  # pdfplumber raises several kinds of errors for broken files
+        raise UploadError("This PDF cannot be read. Paste the text instead.") from exc
+    return "\n\n".join(p for p in pages if p)
+
+
+def _docx_text(data: bytes) -> str:
+    """Paragraphs of word/document.xml, one per block; list items keep a "- " bullet."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as docx:
+            info = docx.getinfo("word/document.xml")
+            if info.file_size > MAX_DOCX_XML_BYTES:
+                raise UploadError("This Word file is too large to read.")
+            root = ElementTree.fromstring(docx.read(info))
+    except UploadError:
+        raise
+    except (zipfile.BadZipFile, KeyError, ElementTree.ParseError) as exc:
+        raise UploadError("This Word file cannot be read. Save it as .docx or paste the text.") from exc
+    paragraphs = []
+    for p in root.iter(f"{_W}p"):
+        parts = []
+        for node in p.iter():
+            if node.tag == f"{_W}t":
+                parts.append(node.text or "")
+            elif node.tag in (f"{_W}tab", f"{_W}br"):
+                parts.append(" ")
+        line = re.sub(r"\s+", " ", "".join(parts)).strip()
+        if line:
+            listed = p.find(f"{_W}pPr/{_W}numPr") is not None
+            paragraphs.append(f"- {line}" if listed else line)
+    return "\n\n".join(paragraphs)
+
+
+def file_text(filename: str, data: bytes) -> str:
+    """The text of an uploaded .pdf or .docx policy, for the buyer to check before the preview.
+
+    Scanned PDFs have no text layer; they need OCR first, so the buyer is told to paste the text.
+    """
+    name = (filename or "").lower()
+    if len(data) > MAX_FILE_BYTES:
+        raise UploadError(f"The file is larger than {MAX_FILE_BYTES // 1_000_000} MB.")
+    if name.endswith(".pdf"):
+        text = _pdf_text(data)
+    elif name.endswith(".docx"):
+        text = _docx_text(data)
+    else:
+        raise UploadError("Upload a .pdf, .docx, .md or .txt file, or paste the text.")
+    if not text.strip():
+        raise UploadError("No text was found in this file. If it is a scanned PDF, paste the text instead.")
+    if len(text) > MAX_TEXT_CHARS:
+        raise UploadError(f"The file holds {len(text):,} characters of text; at most {MAX_TEXT_CHARS:,} fit at "
+                          "once. Upload only the purchasing sections.")
+    return text
 
 
 Completion = Callable[[list[dict], dict], dict]

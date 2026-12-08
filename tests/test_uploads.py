@@ -1,7 +1,10 @@
 """agent/uploads.py: company rules go preview -> review -> save, and then into drafts."""
 
+import io
 import json
+import zipfile
 from datetime import date
+from pathlib import Path
 
 import pytest
 
@@ -11,6 +14,7 @@ from agent.uploads import (
     UploadError,
     clean_rule,
     delete_rule,
+    file_text,
     guess_kinds,
     list_uploaded,
     preview_rules,
@@ -162,8 +166,65 @@ def test_a_saved_company_rule_reaches_the_draft(conn, tmp_path, monkeypatch):
 
     def model(messages, schema):
         prompts.append(messages[1]["content"])
-        return {"subject": "Delay", "body": "Hello", "why": "Company rule.", "rule_ids": ["U1"], "email_refs": []}
+        copy = "I am copying our operations team on this delay."
+        return {"subject": "Delay", "body": f"Hello,\n\n{copy}\n\nAlex", "why": "Company rule.",
+                "rule_ids": ["U1"], "email_refs": [],
+                "company_rules": [{"rule_id": "U1", "condition_holds": True, "reason": "Alder, 14 days"}],
+                "rule_sentences": [{"rule_id": "U1", "sentence": copy}]}
 
     d = draft_followup(conn, "PO-1001", llm=model, embed=HashingEmbedder(), today=date(2026, 11, 20))
     assert "[U1] [company] Escalate Alder" in prompts[0]
     assert d.rule_ids == ["U1"]
+
+
+# ------------------------------------------------------------ policy files
+
+W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+LISTED = '<w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>'
+
+
+def make_docx(*paragraphs: tuple[list[str], bool]) -> bytes:
+    """A minimal .docx: each paragraph is (runs, is a list item)."""
+    body = "".join(
+        "<w:p>" + (LISTED if listed else "") + "".join(f"<w:r><w:t xml:space=\"preserve\">{r}</w:t></w:r>" for r in runs)
+        + "</w:p>"
+        for runs, listed in paragraphs
+    )
+    xml = f'<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="{W_NS}"><w:body>{body}</w:body></w:document>'
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as docx:
+        docx.writestr("[Content_Types].xml", "<Types/>")
+        docx.writestr("word/document.xml", xml)
+    return out.getvalue()
+
+
+def test_a_word_policy_keeps_its_paragraphs_and_list_items():
+    data = make_docx(
+        (["Harborline purchasing policy"], False),
+        ([], False),
+        (["Price increases above ", "3%", " need the purchasing manager's approval."], True),
+        (["Copy the operations manager on Alder delays over 5 days."], True),
+    )
+    text = file_text("Policy.DOCX", data)
+    assert text == ("Harborline purchasing policy\n\n"
+                    "- Price increases above 3% need the purchasing manager's approval.\n\n"
+                    "- Copy the operations manager on Alder delays over 5 days.")
+    # The simple split (no model) finds both rules and drops the heading
+    assert [r["kinds"] for r in split_simple(text)] == [["price_change"], ["delayed"]]
+
+
+def test_a_pdf_policy_is_read_page_by_page():
+    pdf = (Path(__file__).parent / "samples" / "mime" / "po_confirmation.pdf").read_bytes()
+    assert "Confirmed ship date: 2026-12-15" in file_text("policy.pdf", pdf)
+
+
+@pytest.mark.parametrize("name, data, message", [
+    ("policy.doc", b"old binary", "Upload a .pdf, .docx"),
+    ("policy.pdf", b"%PDF-1.4 broken", "This PDF cannot be read"),
+    ("policy.docx", b"not a zip", "This Word file cannot be read"),
+    ("policy.docx", make_docx(([], False)), "No text was found"),
+    ("policy.pdf", b"x" * 5_000_001, "larger than 5 MB"),
+])
+def test_unreadable_policy_files_get_a_clear_message(name, data, message):
+    with pytest.raises(UploadError, match=message):
+        file_text(name, data)

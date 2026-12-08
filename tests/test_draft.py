@@ -195,16 +195,147 @@ def test_drafts_without_history_when_embeddings_fail(conn):
     assert "(none found)" in prompt(model)
 
 
-def test_company_rules_are_marked(conn):
-    conn.execute("CREATE TABLE playbook_rules (rule_id TEXT, title TEXT, text TEXT, kinds TEXT, "
-                 "source TEXT, enabled INTEGER)")
-    conn.execute("INSERT INTO playbook_rules VALUES ('U1', 'Escalate Alder', "
-                 "'Copy the operations manager on any Alder delay over 5 days.', '[\"delayed\"]', 'pasted', 1)")
+def add_rule(conn, rule_id, title, text, kinds):
+    conn.execute("CREATE TABLE IF NOT EXISTS playbook_rules (rule_id TEXT, title TEXT, text TEXT, "
+                 "kinds TEXT, source TEXT, enabled INTEGER)")
+    conn.execute("INSERT INTO playbook_rules VALUES (?, ?, ?, ?, 'pasted', 1)",
+                 (rule_id, title, text, json.dumps(kinds)))
     conn.commit()
-    model = FakeModel(answer(rule_ids=["U1", "4"]))
+
+
+COPY_OPS = "I am copying our operations manager, Dana Wu."
+OPS_BODY = f"Hi Li,\n\nCould you ship part of PO-1001 on Dec 1? {COPY_OPS}\n\nAlex"
+ALDER_RULE = ("U1", "Escalate Alder", "Copy the operations manager on any Alder delay over 5 days.", ["delayed"])
+
+
+def holds(rule_id, reason="Alder delay of 14 days, more than 5"):
+    return {"rule_id": rule_id, "condition_holds": True, "reason": reason}
+
+
+def does_not_hold(rule_id, reason):
+    return {"rule_id": rule_id, "condition_holds": False, "reason": reason}
+
+
+def carried_out(rule_id, sentence):
+    return {"rule_id": rule_id, "sentence": sentence}
+
+
+def test_company_rules_are_marked(conn):
+    add_rule(conn, *ALDER_RULE)
+    model = FakeModel(answer(rule_ids=["U1", "4"], body=OPS_BODY, company_rules=[holds("U1")],
+                             rule_sentences=[carried_out("U1", COPY_OPS)]))
     d = draft(conn, "PO-1001", model)
     assert "[U1] [company] Escalate Alder" in prompt(model)
+    assert "Decide on these company rules in company_rules: U1" in prompt(model)
     assert d.rule_ids == ["U1", "4"]
+    assert len(model.calls) == 1
+
+
+def test_the_schema_decides_company_rules_before_the_email():
+    from agent.draft import DRAFT_SCHEMA
+
+    keys = list(DRAFT_SCHEMA["properties"])
+    assert keys[0] == "company_rules" and keys[-1] == "rule_sentences"
+    assert keys.index("body") < keys.index("rule_sentences")
+
+
+def test_without_company_rules_the_prompt_says_so(conn):
+    model = FakeModel(answer())
+    draft(conn, "PO-1001", model)
+    assert "There are no company rules for this order: company_rules is []." in prompt(model)
+    assert len(model.calls) == 1
+
+
+def test_a_missed_company_rule_is_asked_for_again(conn):
+    add_rule(conn, *ALDER_RULE)
+    model = FakeModel(
+        answer(),  # ignores U1
+        answer(rule_ids=["4", "U1"], body=OPS_BODY, company_rules=[holds("U1")],
+               rule_sentences=[carried_out("U1", "I am copying our operations manager Dana Wu")]),
+    )
+    d = draft(conn, "PO-1001", model)
+    assert "U1: there is no decision for it in company_rules." in model.calls[1][-1]["content"]
+    assert d.rule_ids == ["4", "U1"]           # the quote dropped a comma: still found
+    assert d.body == OPS_BODY
+    assert len(model.calls) == 2
+
+
+def test_a_claimed_company_rule_is_not_cited_and_the_buyer_is_told(conn):
+    add_rule(conn, *ALDER_RULE)
+    # The body never copies anyone; the "sentence" is the rule's own text.
+    claimed = answer(rule_ids=["4", "U1"], company_rules=[holds("U1")],
+                     rule_sentences=[carried_out("U1", "Copy the operations manager on any Alder delay over 5 days.")])
+    model = FakeModel(claimed, claimed)
+    d = draft(conn, "PO-1001", model)
+    assert "no sentence of your body or why carries it out" in model.calls[1][-1]["content"]
+    assert d.rule_ids == ["4"]
+    assert d.why.endswith("Check company rule U1 (Escalate Alder) yourself: this draft does not carry it out.")
+
+
+def test_a_rewrite_may_not_drop_a_rule_just_to_pass(conn):
+    add_rule(conn, *ALDER_RULE)
+    claimed = answer(rule_ids=["4", "U1"], company_rules=[holds("U1")], rule_sentences=[])
+    dropped = answer(company_rules=[does_not_hold("U1", "the delay is not over 5 days")])
+    model = FakeModel(claimed, dropped)
+    d = draft(conn, "PO-1001", model)
+    assert len(model.calls) == 2
+    assert d.rule_ids == ["4"]                 # the first answer stays, without the unproven U1
+    assert "Check company rule U1 (Escalate Alder) yourself" in d.why
+    assert "not over 5 days" not in d.why
+
+
+def test_the_rewrite_is_kept_only_when_it_settles_more_rules(conn):
+    add_rule(conn, *ALDER_RULE)
+    first = answer(company_rules=[holds("U1")])
+    model = FakeModel(first, DraftError("model down"))
+    d = draft(conn, "PO-1001", model)
+    assert d.body == first["body"] and d.rule_ids == ["4", "8"]
+    assert "Check company rule U1" in d.why
+
+
+def test_a_company_rule_whose_condition_does_not_hold_is_explained(conn):
+    add_rule(conn, "U1", "Escalate Birch", "Copy the operations manager on any Birch delay.", ["delayed"])
+    model = FakeModel(answer(company_rules=[does_not_hold("U1", "the delay is from Alder, not Birch.")]))
+    d = draft(conn, "PO-1001", model)
+    assert d.rule_ids == ["4", "8"]
+    assert d.why == ("Delay of 14 days; asked for a partial shipment. Company rule U1 (Escalate Birch) "
+                     "not applied: the delay is from Alder, not Birch.")
+    assert len(model.calls) == 1
+
+
+def test_a_cited_rule_whose_condition_does_not_hold_is_asked_again(conn):
+    add_rule(conn, "U1", "Escalate Birch", "Copy the operations manager on any Birch delay.", ["delayed"])
+    contradicting = answer(rule_ids=["4", "U1"], company_rules=[does_not_hold("U1", "not Birch")])
+    model = FakeModel(contradicting, contradicting)
+    d = draft(conn, "PO-1001", model)
+    assert "it is in rule_ids, but your decision says its condition does not hold" in model.calls[1][-1]["content"]
+    assert d.rule_ids == ["4"]
+
+
+def test_company_rules_reach_a_draft_only_for_their_problem_type(conn):
+    # Close in words to the price change, but written for delays: it must stay out.
+    add_rule(conn, "U1", "Delay price", "On a delay, ask whether the unit price for PO-1002 changes.", ["delayed"])
+    add_rule(conn, "U2", "Price approval", "Price increases above 3% need the purchasing manager's approval.",
+             ["price_change"])
+    approval = "Get the purchasing manager's approval before accepting the new price."
+    model = FakeModel(answer(rule_ids=["6", "U2"], why=f"Ask Birch to keep the price. {approval}",
+                             company_rules=[holds("U2", "2.40 to 2.65 USD is about 10%, above 3%")],
+                             rule_sentences=[carried_out("U2", approval)]))
+    d = draft(conn, "PO-1002", model)
+    assert "[U1]" not in prompt(model)
+    assert "Decide on these company rules in company_rules: U2" in prompt(model)
+    assert d.rule_ids == ["6", "U2"]           # an internal step may be carried out in `why`
+
+
+def test_shows_in():
+    from agent.draft import shows_in
+
+    body = "Hi Li,\n\nI am copying our operations manager, Dana Wu.  Could you confirm the new date?"
+    assert shows_in("I am copying our operations manager, Dana Wu.", body)
+    assert shows_in("“i am copying our operations manager, Dana Wu”", body)
+    assert shows_in("I am copying our operations manager Dana Wu", body)
+    assert not shows_in("I have asked our purchasing manager to approve the price.", body)
+    assert not shows_in("Dana", body)          # too short to prove anything
 
 
 def test_a_domain_is_not_used_as_the_supplier_name(conn):

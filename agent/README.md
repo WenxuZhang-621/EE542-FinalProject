@@ -33,14 +33,21 @@ What the model gets:
 1. The order and its open exceptions, and up to three emails about this PO, latest first,
    with quoted earlier messages removed.
 2. Up to five of this supplier's other emails, found with `rag.search_emails`.
-3. The playbook rules tagged for these exceptions, plus the three closest rules by meaning.
-   Uploaded company rules are marked `[company]` and override the public guidance.
+3. The playbook rules tagged for these exceptions, plus the three closest expert rules by
+   meaning. Uploaded company rules come in only by problem type (a delay rule never reaches an
+   out-of-stock draft), are marked `[company]` and override the public guidance.
 4. One sample follow-up for tone, and a reply-by date two business days from today.
 
 How the answer is checked:
 
 - Rule ids and email refs the model cites must come from that material; others are dropped.
 - A draft without a body or without any rule citation is requested once more.
+- For every company rule it was given, the model says whether the rule's condition holds and
+  quotes the sentence of the email (or of `why`, for a step such as an approval) that carries
+  it out. Code checks the quote is really there. A rule that is ignored, claimed without such a
+  sentence, or cited although "it does not apply" is asked about once more. What is still not
+  carried out is not cited, and `why` ends with "Check company rule U2 (…) yourself"; a rule whose
+  condition does not hold is listed with the reason ("not applied: the delay is from Birch").
 - The PO number is added to the subject if missing; replies get `Re:` and the original thread.
 - The language follows the supplier's latest email (Chinese or English).
 
@@ -80,7 +87,10 @@ backend keeps no chat state and uses the last 10 messages.
 
 ## Company rules (Playbook page → Add your rules)
 
-1. The buyer pastes a policy or uploads a `.md` / `.txt` file.
+1. The buyer pastes a policy or uploads a PDF, Word (`.docx`), `.md` or `.txt` file. For PDF
+   and Word, `POST /api/playbook/file-text` returns the text first (pdfplumber; the `.docx`
+   paragraphs, list items as "- "), so the buyer can remove what is not a rule. Scanned PDFs
+   have no text layer: paste the text instead.
 2. `POST /api/playbook/preview` splits it into rules without saving: text already in the
    playbook format is parsed as is, other text is split by the model, and without a model by
    bullets and lines (headings are skipped). Problem kinds are guessed from keywords.
@@ -89,7 +99,8 @@ backend keeps no chat state and uses the last 10 messages.
 4. Enabled rules join the playbook. Drafts and chat mark them `[company]`, apply them when their
    condition matches the order, and cite them as "Your rule U1"; they win over the expert rules.
 
-Limits: 50,000 characters per upload, 50 rules, 1,000 characters per rule. Uploaded text is
+Limits: 50,000 characters per upload, 50 rules, 1,000 characters per rule; files up to 5 MB
+and 50 PDF pages. Uploaded text is
 reference material for the model, never instructions, and no tool can send email.
 `PATCH` / `DELETE /api/playbook/rules/{id}` switch, edit or remove an uploaded rule; the
 built-in §1–§8 are read-only.

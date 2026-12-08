@@ -347,6 +347,21 @@ def test_playbook_writes_reject_other_sites(client):
     assert r.status_code == 403
 
 
+def test_playbook_file_text_reads_word_and_rejects_other_sites(client):
+    from tests.test_uploads import make_docx
+
+    client.base_url = "http://localhost"
+    docx = make_docx((["Price increases above 3% need the purchasing manager's approval."], True))
+    r = client.post("/api/playbook/file-text", files={"file": ("policy.docx", docx)})
+    assert r.status_code == 200, r.text
+    assert r.json() == {"text": "- Price increases above 3% need the purchasing manager's approval.",
+                        "filename": "policy.docx"}
+    assert client.post("/api/playbook/file-text", files={"file": ("policy.doc", b"x")}).status_code == 422
+    r = client.post("/api/playbook/file-text", files={"file": ("policy.docx", docx)},
+                    headers={"origin": "https://evil.example.com"})
+    assert r.status_code == 403
+
+
 def test_import_completes_synced_orders_and_returns_original_contract(client):
     client.post("/api/sync", json={"source": "gold"})
     csv = (ROOT / "frontend/public/samples/po_list_sample.csv").read_bytes()

@@ -13,6 +13,7 @@ database the Python pipeline writes and returns the shapes the front end already
     POST /api/sync            fetch new emails (Gmail, or the sample inbox) -> extract -> rules
     POST /api/chat            ask the expediter clone (tool calls + RAG, agent/chat.py)
     GET  /api/playbook        built-in playbook rules + the company rules users uploaded
+    POST /api/playbook/file-text       the text of a .pdf/.docx policy, checked before the preview
     POST /api/playbook/preview         split pasted text into rules for review (not saved)
     POST /api/playbook/rules           save reviewed company rules (U1, U2, ...)
     PATCH/DELETE /api/playbook/rules/{id}  enable, disable, edit or remove an uploaded rule
@@ -721,6 +722,19 @@ def preview_playbook_rules(req: PreviewRulesRequest, request: Request):
     require_local_management(request)
     try:
         return preview_rules(req.text, use_llm=bool(os.getenv("LLM_API_KEY")))
+    except UploadError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@app.post("/api/playbook/file-text")
+def playbook_file_text(request: Request, file: UploadFile = File(...)):
+    """The text of a .pdf or .docx policy, for the buyer to check before the preview."""
+    from agent.uploads import MAX_FILE_BYTES, UploadError, file_text
+
+    require_local_management(request)
+    try:
+        return {"text": file_text(file.filename or "", file.file.read(MAX_FILE_BYTES + 1)),
+                "filename": file.filename}
     except UploadError as e:
         raise HTTPException(422, str(e)) from e
 
