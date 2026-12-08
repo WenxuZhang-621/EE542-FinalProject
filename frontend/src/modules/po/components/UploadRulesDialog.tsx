@@ -46,6 +46,7 @@ export function UploadRulesDialog({ open, onClose, onSaved }: Props) {
     const [fileName, setFileName] = React.useState<string>();
     const [rules, setRules] = React.useState<RuleDraft[] | null>(null);
     const [note, setNote] = React.useState('');
+    const [fileNote, setFileNote] = React.useState('');
     const [busy, setBusy] = React.useState(false);
     const [error, setError] = React.useState<string>();
     const input = React.useRef<HTMLInputElement>(null);
@@ -55,6 +56,7 @@ export function UploadRulesDialog({ open, onClose, onSaved }: Props) {
         setFileName(undefined);
         setRules(null);
         setNote('');
+        setFileNote('');
         setError(undefined);
     };
     const close = () => {
@@ -64,13 +66,29 @@ export function UploadRulesDialog({ open, onClose, onSaved }: Props) {
 
     const readFile = async (file?: File) => {
         if (!file) return;
-        if (!/\.(md|txt)$/i.test(file.name)) {
-            setError('Use a .md or .txt file, or paste the text.');
+        if (!/\.(md|txt|pdf|docx)$/i.test(file.name)) {
+            setError('Use a PDF, Word (.docx), .md or .txt file, or paste the text.');
             return;
         }
         setError(undefined);
-        setFileName(file.name);
-        setText(await file.text());
+        setFileNote('');
+        if (/\.(md|txt)$/i.test(file.name)) {
+            setFileName(file.name);
+            setText(await file.text());
+            return;
+        }
+        // PDF and Word: the backend reads the text; the buyer checks it before the preview.
+        setBusy(true);
+        try {
+            const r = await api.policyFileText(file);
+            setFileName(file.name);
+            setText(r.text);
+            setFileNote(`Text read from ${file.name}. Check it, remove anything that is not a rule, then preview.`);
+        } catch (e) {
+            setError((e as Error).message);
+        } finally {
+            setBusy(false);
+        }
     };
 
     const preview = async () => {
@@ -128,10 +146,12 @@ export function UploadRulesDialog({ open, onClose, onSaved }: Props) {
                 {rules === null ? (
                     <Stack spacing={1.5}>
                         <Typography variant="body2" color="text.secondary">
-                            Paste your purchasing policy or upload a .md / .txt file. The expediter follows your rules
+                            Paste your purchasing policy or upload it as a PDF, Word (.docx), .md or .txt file. The
+                            expediter follows your rules
                             ahead of the public guidance and cites them as &quot;Your rule&quot;. Rules are only
                             reference material: they cannot make the assistant send email.
                         </Typography>
+                        {fileNote && <Alert severity="info">{fileNote}</Alert>}
                         <TextField
                             multiline
                             minRows={8}
@@ -146,8 +166,9 @@ export function UploadRulesDialog({ open, onClose, onSaved }: Props) {
                                 variant="outlined"
                                 startIcon={<UploadFileOutlinedIcon />}
                                 onClick={() => input.current?.click()}
+                                disabled={busy}
                             >
-                                Choose a .md or .txt file
+                                Choose a file (PDF, Word, .md, .txt)
                             </Button>
                             {fileName && (
                                 <Typography variant="body2" color="text.secondary">
@@ -158,7 +179,7 @@ export function UploadRulesDialog({ open, onClose, onSaved }: Props) {
                                 ref={input}
                                 type="file"
                                 hidden
-                                accept=".md,.txt,text/plain,text/markdown"
+                                accept=".md,.txt,.pdf,.docx,text/plain,text/markdown,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                                 onChange={(e) => {
                                     void readFile(e.target.files?.[0]);
                                     e.target.value = '';

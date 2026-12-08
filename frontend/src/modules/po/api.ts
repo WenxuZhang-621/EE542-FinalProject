@@ -112,7 +112,13 @@ export const api = {
         }),
     /** Built-in playbook rules, then the company rules users uploaded (with `enabled`). */
     playbook: () => call<{ rules: PlaybookRule[] }>('/api/playbook'),
-    /** Split pasted text or a .md/.txt file into rules for review; nothing is saved. */
+    /** The text of a PDF or Word (.docx) policy, shown to the buyer before the preview. */
+    policyFileText: (file: File) => {
+        const form = new FormData();
+        form.append('file', file, file.name);
+        return call<{ text: string; filename: string }>('/api/playbook/file-text', { method: 'POST', body: form });
+    },
+    /** Split pasted text or a policy file's text into rules for review; nothing is saved. */
     previewRules: (text: string, filename?: string) =>
         call<RulePreview>('/api/playbook/preview', {
             method: 'POST',
