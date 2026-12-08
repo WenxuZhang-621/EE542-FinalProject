@@ -63,6 +63,7 @@ export type RuleDraft = { title: string; text: string; kinds: string[] };
 export type RulePreview = { rules: RuleDraft[]; method: string; note: string };
 export type ChatMessage = { role: 'user' | 'assistant'; content: string };
 export type ChatResponse = { answer: string; toolsUsed: string[]; sources: Source[]; drafts: FollowUpDraft[] };
+export type DemoInfo = { demo: boolean; waiting: number; note: string };
 export type Health = { ok: boolean; llm_configured: boolean; llm_model: string; gmail_configured: boolean; orders: number };
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
@@ -160,4 +161,6 @@ export const api = {
     evalRuns: () => call<EvalRun[]>('/api/eval-runs'),
     evaluationSummary: () => call<EvaluationSummary>('/api/evaluation-summary'),
     reset: () => call<{ ok: boolean }>('/api/reset', { method: 'POST' }),
+    /** Only the online demo backend (api/demo.py) answers; the local app returns 404. */
+    demo: () => call<DemoInfo>('/api/demo'),
 };

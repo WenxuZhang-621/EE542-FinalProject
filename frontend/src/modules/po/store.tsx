@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { Box, CircularProgress } from '@mui/material';
 import {
     DRAFTS,
     ORDERS,
@@ -10,7 +11,7 @@ import {
     type PurchaseOrder,
 } from './data/sample';
 import { toOrder, type ImportRow } from './import';
-import { api, type SyncOptions, type SyncResponse } from './api';
+import { api, type DemoInfo, type SyncOptions, type SyncResponse } from './api';
 
 export type DraftState = FollowUpDraft & {
     state: 'review' | 'saved' | 'rejected';
@@ -37,6 +38,10 @@ type PoDemo = {
     /** Imports a PO list: POST /api/po-list when live, otherwise the in-browser rows. */
     importOrders: (rows: ImportRow[], file?: { name: string; text: string }) => Promise<string[]>;
     reload: () => Promise<void>;
+    /** Set when the backend is the online demo (api/demo.py): fictional data, Gmail off. */
+    demo?: DemoInfo;
+    /** Online demo only: load the demo data again for everyone. */
+    resetDemo: () => Promise<void>;
 };
 
 const Ctx = React.createContext<PoDemo | null>(null);
@@ -50,6 +55,9 @@ export function PoDemoProvider({ children }: { children: React.ReactNode }) {
     const [offlineReason, setOfflineReason] = React.useState<string>();
     const [synced, setSynced] = React.useState(false);
     const [justUpdated, setJustUpdated] = React.useState<string>();
+    // Pages wait for the first answer, so bundled samples never flash before live orders.
+    const [checked, setChecked] = React.useState(false);
+    const [demo, setDemo] = React.useState<DemoInfo>();
 
     const reload = React.useCallback(async () => {
         try {
@@ -59,6 +67,7 @@ export function PoDemoProvider({ children }: { children: React.ReactNode }) {
             // Real drafts replace the bundled examples as soon as the backend answers.
             const d = await api.drafts().catch(() => ({ drafts: [] as FollowUpDraft[] }));
             setDrafts(d.drafts.map((x) => ({ ...x, state: x.state ?? 'review' })));
+            setDemo(await api.demo().catch(() => undefined)); // 404 on the local app
             setLive(true);
             setOfflineReason(undefined);
         } catch (e) {
@@ -69,7 +78,7 @@ export function PoDemoProvider({ children }: { children: React.ReactNode }) {
 
     React.useEffect(() => {
         // Load after mount (the lint rule forbids setState straight inside an effect).
-        const id = setTimeout(() => void reload(), 0);
+        const id = setTimeout(() => void reload().finally(() => setChecked(true)), 0);
         return () => clearTimeout(id);
     }, [reload]);
 
@@ -166,11 +175,28 @@ export function PoDemoProvider({ children }: { children: React.ReactNode }) {
         [live, reload],
     );
 
+    const resetDemo = React.useCallback(async () => {
+        try {
+            await api.reset();
+        } finally {
+            setJustUpdated(undefined);
+            await reload();
+        }
+    }, [reload]);
+
     const value = React.useMemo(
-        () => ({ orders, drafts, live, offlineReason, justUpdated, sync, approve, reject, createDraft, lastImport, importOrders, reload }),
-        [orders, drafts, live, offlineReason, justUpdated, sync, approve, reject, createDraft, lastImport, importOrders, reload],
+        () => ({ orders, drafts, live, offlineReason, justUpdated, sync, approve, reject, createDraft, lastImport, importOrders, reload, demo, resetDemo }),
+        [orders, drafts, live, offlineReason, justUpdated, sync, approve, reject, createDraft, lastImport, importOrders, reload, demo, resetDemo],
     );
-    return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+    return (
+        <Ctx.Provider value={value}>
+            {checked ? children : (
+                <Box minHeight="100vh" display="flex" alignItems="center" justifyContent="center">
+                    <CircularProgress />
+                </Box>
+            )}
+        </Ctx.Provider>
+    );
 }
 
 export function usePoDemo() {

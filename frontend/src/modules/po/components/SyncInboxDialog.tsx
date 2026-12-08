@@ -15,7 +15,7 @@ export function SyncInboxDialog({ open, onClose, onSynced, initialMailboxId }: {
     onSynced: (result: SyncResult) => void;
     initialMailboxId?: string;
 }) {
-    const { sync } = usePoDemo();
+    const { sync, demo } = usePoDemo();
     const [state, setState] = React.useState<MailboxesResponse>();
     const [selected, setSelected] = React.useState('');
     const [options, setOptions] = React.useState<SyncOptions>({ since: '7d' });
@@ -60,7 +60,9 @@ export function SyncInboxDialog({ open, onClose, onSynced, initialMailboxId }: {
         const failures: string[] = [];
         try {
             for (const [index, mailbox] of targets.entries()) {
-                setProgress(`Processing ${index + 1} of ${targets.length}: ${mailbox.address}. A full batch may take a few minutes.`);
+                setProgress(demo
+                    ? `Reading ${demo.waiting} emails with the model. This takes about a minute.`
+                    : `Processing ${index + 1} of ${targets.length}: ${mailbox.address}. A full batch may take a few minutes.`);
                 try {
                     results.push(await sync('gmail', { ...options, mailboxId: mailbox.id }));
                 } catch (e) {
@@ -69,7 +71,7 @@ export function SyncInboxDialog({ open, onClose, onSynced, initialMailboxId }: {
             }
             if (results.length) {
                 onSynced({
-                    source: 'gmail', newEmails: results.reduce((n, r) => n + r.newEmails, 0),
+                    source: results[0].source, newEmails: results.reduce((n, r) => n + r.newEmails, 0),
                     matchedEmails: results.reduce((n, r) => n + (r.matchedEmails ?? 0), 0),
                     changed: [...new Set(results.flatMap((r) => r.changed))],
                     syncedAt: results.at(-1)?.syncedAt,
@@ -90,10 +92,16 @@ export function SyncInboxDialog({ open, onClose, onSynced, initialMailboxId }: {
 
     return (
         <Dialog open={open} onClose={close} fullWidth maxWidth="sm">
-            <DialogTitle>Sync Gmail inbox</DialogTitle>
+            <DialogTitle>{demo ? 'Read the demo inbox' : 'Sync Gmail inbox'}</DialogTitle>
             <DialogContent>
                 <Stack spacing={2} sx={{ pt: 1 }}>
-                    {loading ? <Typography>Checking connected mailboxes…</Typography> : (
+                    {demo ? (
+                        <Typography>
+                            {demo.waiting
+                                ? `${demo.waiting} new supplier emails are waiting. The model reads each one, matches it to its order and flags what changed.`
+                                : 'All demo emails have been read. Use Reset demo data in the profile menu to start over.'}
+                        </Typography>
+                    ) : loading ? <Typography>Checking connected mailboxes…</Typography> : (
                         <>
                             {connected.length ? <TextField select label="Mailbox" value={selected} disabled={busy}
                                 onChange={(e) => setSelected(e.target.value)}>
@@ -111,6 +119,7 @@ export function SyncInboxDialog({ open, onClose, onSynced, initialMailboxId }: {
                             </Button>
                         </>
                     )}
+                    {!demo && <>
                     <TextField select label="Read emails from" value={options.since} disabled={busy}
                         onChange={(e) => setOptions({ ...options, since: e.target.value })}>
                         <MenuItem value="24h">Last 24 hours</MenuItem>
@@ -121,14 +130,15 @@ export function SyncInboxDialog({ open, onClose, onSynced, initialMailboxId }: {
                     <TextField label="Gmail search filter" value={options.query ?? ''} disabled={busy}
                         onChange={(e) => setOptions({ ...options, query: e.target.value })}
                         helperText="Optional. For example, subject:M2-DEMO or from:supplier@example.com." />
+                    </>}
                     {busy && <Alert severity="info">{progress}</Alert>}
                     {error && <Alert severity="error" sx={{ whiteSpace: 'pre-wrap' }}>{error}</Alert>}
                 </Stack>
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2 }}>
                 <Button onClick={close} disabled={busy}>Cancel</Button>
-                <Button variant="contained" onClick={start} disabled={busy || loading || !targets.length}>
-                    {busy ? 'Syncing…' : 'Read Gmail'}
+                <Button variant="contained" onClick={start} disabled={busy || loading || !targets.length || demo?.waiting === 0}>
+                    {busy ? 'Syncing…' : demo ? 'Read demo inbox' : 'Read Gmail'}
                 </Button>
             </DialogActions>
         </Dialog>

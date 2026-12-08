@@ -35,7 +35,7 @@ function Fact({ label, value, alert }: { label: string; value: React.ReactNode; 
 export default function OrderDetailPage() {
     const { po } = useParams<{ po: string }>();
     const router = useRouter();
-    const { orders, drafts, live, createDraft } = usePoDemo();
+    const { orders, drafts, live, createDraft, demo } = usePoDemo();
     const { user } = usePoAuth();
     const [drafting, setDrafting] = React.useState(false);
     const [draftError, setDraftError] = React.useState<string>();
@@ -165,7 +165,7 @@ export default function OrderDetailPage() {
                                     {draft.state === 'review'
                                         ? 'The expediter wrote a draft. Nothing is sent until you approve it.'
                                         : draft.state === 'saved'
-                                          ? 'Approved and saved to Gmail drafts.'
+                                          ? demo ? 'Approved. Nothing was sent.' : 'Approved and saved to Gmail drafts.'
                                           : 'You rejected the draft.'}
                                 </Typography>
                                 {draft.state === 'review' && (

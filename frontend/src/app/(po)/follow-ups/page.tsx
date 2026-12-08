@@ -23,14 +23,14 @@ import { api } from '@/modules/po/api';
 import { usePoDemo, type DraftState } from '@/modules/po/store';
 
 function DraftCard({ d, onSaved }: { d: DraftState; onSaved: (message: string) => void }) {
-    const { orders, approve, reject, live } = usePoDemo();
+    const { orders, approve, reject, live, demo } = usePoDemo();
     // A draft can outlive its order (reset, or bundled examples next to live orders).
     const o = orders.find((x) => x.po === d.po);
     const [editing, setEditing] = React.useState(false);
     const [body, setBody] = React.useState(d.body);
     const [busy, setBusy] = React.useState<'approve' | 'reject'>();
     const [error, setError] = React.useState<string>();
-    const noThread = live && d.canSaveToGmail === false;
+    const noThread = live && !demo && d.canSaveToGmail === false; // the demo saves nothing to Gmail
 
     const run = async (kind: 'approve' | 'reject') => {
         setBusy(kind);
@@ -39,7 +39,8 @@ function DraftCard({ d, onSaved }: { d: DraftState; onSaved: (message: string) =
             if (kind === 'approve') {
                 await approve(d.id, body);
                 setEditing(false);
-                onSaved(live ? 'Saved to Gmail drafts in the supplier’s thread. Nothing was sent.' : 'Saved (sample data: no Gmail draft was created)');
+                onSaved(demo ? 'Approved. Nothing was sent.'
+                    : live ? 'Saved to Gmail drafts in the supplier’s thread. Nothing was sent.' : 'Saved (sample data: no Gmail draft was created)');
             } else {
                 await reject(d.id);
             }
@@ -65,7 +66,7 @@ function DraftCard({ d, onSaved }: { d: DraftState; onSaved: (message: string) =
                 </Typography>
                 <Typography color="text.secondary">· {o ? supplierOf(o.supplierId).name : d.to.split('@')[1]}</Typography>
                 <Box sx={{ flex: 1 }} />
-                {d.state === 'saved' && <Chip color="success" label="Saved to Gmail drafts" />}
+                {d.state === 'saved' && <Chip color="success" label={demo ? 'Approved' : 'Saved to Gmail drafts'} />}
                 {d.state === 'rejected' && <Chip label="Rejected" />}
             </Stack>
 
@@ -112,7 +113,7 @@ function DraftCard({ d, onSaved }: { d: DraftState; onSaved: (message: string) =
                         disabled={!!busy || noThread || !body.trim()}
                         onClick={() => run('approve')}
                     >
-                        {busy === 'approve' ? 'Saving to Gmail…' : 'Approve, save to Gmail drafts'}
+                        {busy === 'approve' ? (demo ? 'Approving…' : 'Saving to Gmail…') : demo ? 'Approve' : 'Approve, save to Gmail drafts'}
                     </Button>
                     <Button variant="outlined" disabled={!!busy} onClick={() => setEditing((v) => !v)}>
                         {editing ? 'Done editing' : 'Edit'}
@@ -127,7 +128,7 @@ function DraftCard({ d, onSaved }: { d: DraftState; onSaved: (message: string) =
 }
 
 export default function FollowUpsPage() {
-    const { drafts, live } = usePoDemo();
+    const { drafts, live, demo } = usePoDemo();
     const [tab, setTab] = React.useState(0);
     const [toast, setToast] = React.useState<string>();
     const [, setRulesLoaded] = React.useState(false);
@@ -162,7 +163,8 @@ export default function FollowUpsPage() {
             </Typography>
             <Typography variant="h4">Drafts from the expediter</Typography>
             <Typography color="text.secondary" sx={{ mt: 0.5, mb: 2 }}>
-                Each draft follows the team playbook and cites its sources. Nothing is sent: approved drafts go to your Gmail drafts folder.
+                Each draft follows the team playbook and cites its sources.{' '}
+                {demo ? 'Nothing is sent: approving marks the draft as approved.' : 'Nothing is sent: approved drafts go to your Gmail drafts folder.'}
             </Typography>
             {!live && <SampleBanner text="Sample drafts. Start the backend to see drafts written by the clone." />}
             <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2, '& .MuiTab-root': { textTransform: 'none', fontWeight: 600 } }}>

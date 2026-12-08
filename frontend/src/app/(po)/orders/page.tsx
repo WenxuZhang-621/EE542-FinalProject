@@ -92,7 +92,7 @@ export default function OrdersPage() {
             </Stack>
             {!live && <SampleBanner text={offlineReason ?? 'Showing bundled sample data.'} />}
             {lastSync && <Alert severity={lastSync.note ? 'warning' : 'success'} sx={{ mb: 2 }} onClose={() => setLastSync(undefined)}>
-                {lastSync.note ? 'Gmail sync completed with issues' : 'Gmail sync complete'} · {lastSync.matchedEmails ?? 0} matching emails · {lastSync.newEmails} newly processed
+                {lastSync.source === 'gmail' ? 'Gmail sync' : 'Inbox sync'}{lastSync.note ? ' completed with issues' : ' complete'} · {lastSync.matchedEmails ?? 0} matching emails · {lastSync.newEmails} newly processed
                 {' '}· {lastSync.changed.length} orders updated
                 {lastSync.syncedAt && ` · ${new Date(lastSync.syncedAt).toLocaleTimeString()}`}
                 {lastSync.note && <Typography variant="body2">{lastSync.note}</Typography>}

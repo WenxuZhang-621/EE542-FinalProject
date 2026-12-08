@@ -64,8 +64,25 @@ function initials(name: string) {
 function UserMenu() {
     const router = useRouter();
     const { user, logout } = usePoAuth();
+    const { demo, resetDemo } = usePoDemo();
     const [anchor, setAnchor] = React.useState<HTMLElement | null>(null);
     if (!user) return null;
+
+    // The online demo (api/demo.py) is shared: reset loads its data again for everyone.
+    const reset = async () => {
+        setAnchor(null);
+        if (!demo) {
+            window.location.reload();
+            return;
+        }
+        if (!window.confirm('Reset the demo data? Orders, drafts and uploaded rules go back to the start for everyone.')) return;
+        try {
+            await resetDemo();
+            router.push('/orders');
+        } catch (e) {
+            window.alert((e as Error).message);
+        }
+    };
 
     return (
         <>
@@ -112,16 +129,11 @@ function UserMenu() {
                     <ListItemIcon><MailOutlineIcon fontSize="small" /></ListItemIcon>
                     Settings · Mailboxes
                 </MenuItem>
-                <MenuItem
-                    onClick={() => {
-                        setAnchor(null);
-                        window.location.reload();
-                    }}
-                >
+                <MenuItem onClick={() => void reset()}>
                     <ListItemIcon>
                         <RestartAltOutlinedIcon fontSize="small" />
                     </ListItemIcon>
-                    Reset sample data
+                    {demo ? 'Reset demo data' : 'Reset sample data'}
                 </MenuItem>
                 <MenuItem
                     onClick={() => {

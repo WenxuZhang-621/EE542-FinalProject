@@ -10,11 +10,12 @@ import AddIcon from '@mui/icons-material/Add';
 import MailOutlineIcon from '@mui/icons-material/MailOutline';
 import { api, type Mailbox, type MailboxConnection, type MailboxesResponse } from '@/modules/po/api';
 import { SyncInboxDialog } from '@/modules/po/components/SyncInboxDialog';
-import { type SyncResult } from '@/modules/po/store';
+import { type SyncResult, usePoDemo } from '@/modules/po/store';
 
 const PENDING_KEY = 'po-assistant-mailbox-connection';
 
 export default function MailboxesPage() {
+    const { demo } = usePoDemo();
     const [data, setData] = React.useState<MailboxesResponse>();
     const [error, setError] = React.useState<string>();
     const [notice, setNotice] = React.useState<string>();
@@ -135,14 +136,14 @@ export default function MailboxesPage() {
                     </Typography>
                 </Box>
                 <Button variant="contained" startIcon={<AddIcon />} onClick={() => void connect()}
-                    disabled={busy || !!session || !data} sx={{ alignSelf: 'flex-start', whiteSpace: 'nowrap' }}>
+                    disabled={busy || !!session || !data || !!demo} sx={{ alignSelf: 'flex-start', whiteSpace: 'nowrap' }}>
                     Connect Gmail
                 </Button>
             </Stack>
-            <Alert severity="info" sx={{ mb: 2 }}>
+            {demo ? <Alert severity="info" sx={{ mb: 2 }}>{demo.note}</Alert> : <Alert severity="info" sx={{ mb: 2 }}>
                 Connected mailboxes share this workspace&apos;s orders. Gmail access allows reading and saving approved drafts. The app never sends email.
                 Sync runs when you select Read Gmail. There is no scheduled sync yet.
-            </Alert>
+            </Alert>}
             {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(undefined)}>{error}</Alert>}
             {notice && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setNotice(undefined)}>{notice}</Alert>}
             {lastSync && <Alert severity={lastSync.note ? 'warning' : 'success'} sx={{ mb: 2 }}>
