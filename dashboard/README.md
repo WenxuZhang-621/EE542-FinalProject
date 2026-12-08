@@ -1,12 +1,16 @@
-# dashboard/ — P3
+# dashboard/
 
-`POExtraction` → SQLite → web dashboard.
+SQLite storage and the Milestone 1 Streamlit page.
 
-Week 1:
-- Day 2: `db.py` with `purchase_orders` and `events` tables
-- Day 2–3: `ingest_result.py` — upsert; write a `delay` event when confirmed_date > original_date
-- Day 3–5: Streamlit `app.py` — PO list, status filter, red rows for delays, expand to see history
-- Day 5–6: "today's exceptions" summary at top (N delayed / N out of stock / N pending)
-- Day 6–7: integration demo
+| File | What it does |
+|---|---|
+| `db.py` | The SQLite schema every module shares: purchase orders, events, extractions, exceptions, emails and mailboxes. `DB_PATH` in `.env` picks the file (default `data/po.sqlite`). |
+| `ingest_result.py` | Loads `POExtraction` JSON into SQLite and records events such as a delay when the confirmed date is later than the original. |
+| `app.py` | The Milestone 1 Streamlit page: PO list, status filter, delayed rows in red, history per order, and buttons to process the sample inbox and run the accuracy test. |
 
-Run: `python dashboard/ingest_result.py --in data/extractions.json && streamlit run dashboard/app.py`
+```bash
+streamlit run dashboard/app.py          # http://localhost:8501
+python dashboard/ingest_result.py --in data/extractions.json
+```
+
+The web app in `frontend/` (through `api/`) has replaced this page for everything after Milestone 1.

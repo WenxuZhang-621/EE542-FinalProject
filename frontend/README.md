@@ -2,10 +2,12 @@
 
 Web UI for the PO follow-up assistant: TypeScript, Next.js 16, React 19, MUI 6.
 
-**Status: orders connected to the Python backend.** With the backend running, orders,
-CSV imports and Gmail sync use SQLite and the real extraction pipeline. Without it,
-the UI displays labelled sample data. Follow-up drafts, playbook and chat remain scripted
-demos. Sign-in stores a demo profile in the browser; it does not authorize a Gmail account.
+**Status: every page uses the Python backend.** Orders, CSV imports, Gmail sync, follow-up
+drafts, the playbook (with uploaded company rules), chat and evaluation all come from the
+FastAPI app. Pages wait for the backend's first answer; only when it cannot be reached do they
+show labelled sample data. Sign-in stores a demo profile in the browser; it does not authorize
+a Gmail account. Against the online demo backend (`api/demo.py`) the profile menu offers
+**Reset demo data** and the Gmail wording is dropped.
 
 ## Run
 
@@ -28,8 +30,8 @@ pnpm dev          # http://localhost:3100
 | `/orders/[po]` | One PO: key facts, timeline, the latest email, and the fields the LLM extracted from it. |
 | `/settings/mailboxes` | Connect/reconnect Gmail, choose a default, sync one or all accounts, inspect last sync/errors, and disconnect. |
 | `/follow-ups` | Follow-up emails drafted by the expediter clone, with the playbook rules and emails they cite. Approve, edit or reject; nothing is sent. |
-| `/playbook` | What the clone copies from a senior expediter: rules (from interviews), memory (supplier emails, RAG) and writing style. |
-| `/evaluation` | Accuracy, recall, draft rating and speed per milestone (placeholder numbers for now). |
+| `/playbook` | What the clone copies from a senior expediter: the expert rules, memory (supplier emails, RAG) and writing style. **Add your rules** turns pasted text or a PDF / Word / .md / .txt policy into company rules after review. |
+| `/evaluation` | Measured extraction accuracy and speed per run, the GPU vs API comparison, and exception detection. |
 | chat (every page) | "Ask the expediter": answers show the tools used and cite their sources. |
 
 ## PO list import
@@ -47,12 +49,9 @@ side (`ingest/po_import.py`, openpyxl).
 ## Python backend
 
 `next.config.ts` forwards `/api/*` to the FastAPI app (`uvicorn api.main:app --port 8000`, see
-`api/README.md`). On load `store.tsx` calls `GET /api/orders`; if that fails the pages fall back to
-the bundled sample data and show a banner saying so.
-
-| Live (backend running) | Still sample data |
-|---|---|
-| Orders, order detail, **Import PO list** (`POST /api/po-list`), **Sync inbox** (`POST /api/sync`), Evaluation (`GET /api/eval-runs`) | Follow-up drafts, Playbook, chat (M3) |
+`api/README.md`). On load `store.tsx` calls `GET /api/orders` and `GET /api/drafts` and shows a spinner until they
+answer; if they fail the pages fall back to the bundled sample data and show a banner saying so.
+`GET /api/demo` answers only on the online demo backend and switches on its reset and wording.
 
 **Sync inbox → Read Gmail** always uses the configured Gmail account and model. It never
 switches to sample answers when either service fails. Authorization, connection and extraction
