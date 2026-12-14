@@ -49,7 +49,11 @@ served with vLLM on our own AWS GPU (`infra/`). Extraction accuracy on 20 fictio
 
 ## Run it locally
 
-Needs Python 3.10 or newer, Node.js 20 or newer and pnpm (`npm install -g pnpm`).
+Needs Python 3.10 or newer, Node.js 20.9.0 or newer and pnpm (`npm install -g pnpm`).
+
+> **Warning:** `python -m api.demo seed` resets the local database and replaces cached
+> emails and extraction results in `data/`. Use a fresh clone for the demo if you
+> have existing orders, drafts or mailbox data to keep.
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate

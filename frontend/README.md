@@ -11,7 +11,7 @@ a Gmail account. Against the online demo backend (`api/demo.py`) the profile men
 
 ## Run
 
-Needs Node.js 20+ and pnpm.
+Needs Node.js 20.9.0 or newer and pnpm.
 
 ```bash
 cd frontend
